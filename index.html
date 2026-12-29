@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<!--unbuilt--><script>location.replace('play/' + location.search)</script><!--/unbuilt-->
 <title>DOOMFORGE: Rise of the Iron Sorcerer</title>
 <meta name="claude:search" content="A cartoon arcade action roguelite playable on phone and desktop. You steer the Iron Sorcerer through hordes, dodge, pick upgrade cards, beat giant bosses and absorb their powers. Colourful emerald, gold and violet art with a touch joystick. Also: bullet heaven, survivors-like, horde survival game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -19,6 +20,7 @@
 <body>
 <div id="game"></div><div id="touch"></div><main id="ui"></main>
 <div id="load">Accendo la forgia…</div>
+<script>addEventListener('error', function (e) { var l = document.getElementById('load'); if (l && e.target && e.target.tagName === 'SCRIPT') l.textContent = 'Il gioco non è partito. Ricarica la pagina.'; }, true);</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

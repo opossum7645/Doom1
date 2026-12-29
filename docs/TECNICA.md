@@ -5,6 +5,7 @@
 ```
 index.html            pagina unica
 public/               manifest.json, service-worker.js, icons/, audio/
+play/                 gioco compilato per GitHub Pages, creato da npm run pages
 src/main.ts           avvio
 src/art/              grafica procedurale Canvas 2D e atlanti (hero, enemies, bosses, worlds, fx, icons)
 src/data/             content.ts: armi, poteri, fusioni, nemici, boss, mondi, carte, skin, obiettivi

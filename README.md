@@ -21,7 +21,7 @@ Per provarlo dal telefono sulla stessa rete apri `http://IP-DEL-PC:4173`. Il ser
 `dist/` è un sito statico con percorsi relativi: funziona alla radice di un dominio o in una sottocartella.
 
 - **Netlify, Vercel, Cloudflare Pages**: comando `npm run build`, cartella `dist`.
-- **GitHub Pages**: pubblica il contenuto di `dist/`.
+- **GitHub Pages** (branch `main`, cartella `/root`): la versione online è in `play/` e la pagina principale ci reindirizza. Dopo ogni modifica esegui `npm run pages` e fai il commit di `play/`.
 - **Server proprio**: copia `dist/` e servila in HTTPS. Dai `Cache-Control: no-cache` a `service-worker.js` e `index.html`.
 
 A ogni build il service worker riceve una nuova versione. Il gioco aggiornato compare alla seconda apertura.
