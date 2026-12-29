@@ -1,0 +1,78 @@
+import type { BattleScene } from './BattleScene';
+import type { BossRt, Enemy } from './entities';
+import type { BossId } from '../data/types';
+import { BOSSES, POWERS, type EnemyDef, type Pattern } from '../data/content';
+import { buildBoss } from '../art/atlas';
+import { toInt } from '../art/pen';
+import { buzz } from '../core/audio';
+
+type Script = Generator<number, void, void>;
+/** Boss choreography. Each attack is a coroutine that yields the seconds to wait before its next beat. */
+export class BossManager {
+  cur: Enemy | null = null; kills = 0;
+  constructor(private b: BattleScene) {}
+
+  start(id: BossId, hp: number, dmg: number) {
+    const b = this.b, D = BOSSES[id], p = b.player; b.enemies.rout(); b.zones.clearFoes(); b.shots.clearFoes(); buildBoss(b, id);
+    b.setWorld(D.world, true); b.ring = { x: p.x, y: p.y - 60, r: 560, col: toInt(D.color) };
+    const rt: BossRt = { def: D, id, phase: 1, script: null, wait: 0, idx: 0, inv: 99, rest: 1.2 };
+    const e = b.enemies.spawn('brute', p.x, p.y - 330, false, rt)!;
+    e.def = { ...e.def, id: 'brute', color: D.color, r: D.r, fly: false, armor: 0 } as EnemyDef; e.r = D.r; e.hp = e.max = hp; e.dmg = dmg; e.spd = D.spd; e.armor = 0; e.born = 0.3; e.face = p.x >= e.x ? 1 : -1; this.cur = e;
+    b.cine = true; b.iris = { x: e.x, y: e.y - 110 }; b.audio.play(['colossus', 'dragon', 'titan', 'prime', 'overlord'].includes(id) ? 'boss2' : 'boss1'); b.audio.fx('warn', 0.8);
+    const y0 = e.y; b.during(0.7, (_dt, t) => { const k = t / 0.7; e.y = y0 - (1 - k * k) * 620; e.img.y = e.y; }, () => { e.y = y0; b.shake(20, 0.5); b.fx.ring(e.x, e.y, 260, toInt(D.color), 0.5); b.fx.burst('smoke', e.x, e.y, 12, 420, { add: false, s0: 1.1, life: 0.6 }); b.audio.fx('roar'); e.atk = 1.2; buzz([60, 40, 120]); }, true);
+    b.ui.bossIntro(D); b.afterReal(2.5, () => { b.cine = false; b.iris = null; rt.inv = 0; });
+  }
+  think(e: Enemy, dt: number, dx: number, dy: number, d: number) {
+    const b = this.b, R = e.boss!; if (R.inv > 0 && R.inv < 90) R.inv -= dt;
+    if (R.phase === 1 && e.hp < e.max * 0.5) { R.phase = 2; R.script = null; R.idx = 0; R.rest = 1.4; R.inv = 1.4; e.atk = 1.2; b.zones.clearFoes(); b.shots.clearFoes(); b.audio.fx('roar', 1, 1.15); b.shake(18, 0.7); b.ui.flash(R.def.color, 0.3); b.fx.boom(e.x, e.y - 100, 190, toInt(R.def.color)); b.ui.toast('Seconda fase', R.def.name, R.def.color); b.audio.intensity(1); b.pickups.spawn('heart', b.player.x + 60, b.player.y - 80); }
+    if (R.script) { e.vx *= 0.9; e.vy *= 0.9; R.wait -= dt; let g = 0; while (R.wait <= 0 && R.script && g++ < 20) { const n = R.script.next(); if (n.done) { R.script = null; R.rest = R.phase === 2 ? 0.75 : 1.25; } else R.wait += n.value; } return; }
+    const want = 190, k = d > want + 40 ? 1 : d < want - 50 ? -0.6 : 0, sx = k ? dx * k : -dy * 0.6, sy = k ? dy * k : dx * 0.6, m = Math.hypot(sx, sy) || 1, v = e.spd * (R.phase === 2 ? 1.3 : 1); e.vx += ((sx / m) * v - e.vx) * Math.min(1, dt * 4); e.vy += ((sy / m) * v - e.vy) * Math.min(1, dt * 4);
+    R.rest -= dt; if (R.rest <= 0) { const P = R.phase === 1 ? R.def.p1 : R.def.p2; R.script = this.pattern(P[R.idx++ % P.length], e, R.phase); R.wait = 0; }
+  }
+  private *pattern(n: Pattern, e: Enemy, ph: number): Script {
+    const b = this.b, p = b.player, col = toInt(e.boss!.def.color), dm = e.dmg, Y = () => e.y - e.r * 1.1, aim = () => Math.atan2(p.y - 30 - Y(), p.x - e.x), hot = ph === 2, S = (a: number, v: number, s = 1, o = {}) => b.shots.foe(e.x, Y(), a, v, dm * 0.75, col, s, o), sfx = (s: Parameters<typeof b.audio.fx>[0], v = 0.7, r = 1) => b.audio.fx(s, v, r);
+    switch (n) {
+      case 'slam': for (let i = 0; i < 2 + ph; i++) { e.atk = 0.75; const x = p.x + p.vx * 0.3, y = p.y + p.vy * 0.3; b.zones.add({ x, y, r: 118, warn: 0.8, dmg: dm, fire: () => { b.fx.ring(x, y, 160, col); b.fx.boom(x, y, 90, col); b.shake(9, 0.2); sfx('slam'); if (hot) for (let k = 0; k < 6; k++) b.shots.foe(x, y, (k * 6.283) / 6, 190, dm * 0.6, col); } }); yield hot ? 0.55 : 0.75; } yield 0.6; break;
+      case 'charge': for (let i = 0; i < ph; i++) { const a = Math.atan2(p.y - e.y, p.x - e.x); e.atk = 0.7; b.zones.add({ shape: 'line', x: e.x, y: e.y, ang: a, len: 560, w: e.r * 1.7, warn: 0.75, dmg: 0 }); yield 0.75; sfx('dash', 0.9, 0.7); const T = 0.5; for (let t = 0; t < T; t += 0.05) { e.vx = Math.cos(a) * 1000; e.vy = Math.sin(a) * 1000; e.atk = 0.2; b.fx.one('smoke', e.x, e.y, { add: false, s0: 1, s1: 1.8, life: 0.4 }); yield 0.05; } e.vx = e.vy = 0; b.shake(10, 0.25); sfx('slam', 0.8); if (hot) for (let k = 0; k < 10; k++) S((k * 6.283) / 10, 200); yield 0.4; } break;
+      case 'radial': for (let i = 0; i < 2 + ph; i++) { e.atk = 0.35; const N = 12 + ph * 4, o = i * 0.17; for (let k = 0; k < N; k++) S(o + (k * 6.283) / N, 175 + i * 18); sfx('blaster', 0.7, 0.6); yield 0.55; } break;
+      case 'spiral': { const N = 26 + ph * 10; for (let i = 0; i < N; i++) { e.atk = 0.3; for (let k = 0; k < 2 + ph; k++) S(i * 0.21 + (k * 6.283) / (2 + ph), 185); if (i % 3 === 0) sfx('repeater', 0.6, 0.7); yield 0.09; } break; }
+      case 'fan': for (let i = 0; i < 2 + ph; i++) { e.atk = 0.35; const a = aim(), N = 3 + ph * 2; for (let k = 0; k < N; k++) S(a + (k - (N - 1) / 2) * 0.2, 270 + i * 25, 1.1); sfx('shotgun', 0.5, 0.8); yield 0.5; } break;
+      case 'meteors': for (let i = 0; i < 6 + ph * 4; i++) { if (i % 3 === 0) e.atk = 0.4; const near = i % 3 === 0, x = near ? p.x : p.x + (Math.random() - 0.5) * 560, y = near ? p.y : p.y + (Math.random() - 0.5) * 460; b.zones.add({ x, y, r: 74, warn: 0.95, dmg: dm * 0.9, fire: () => { b.fx.boom(x, y, 78, col); sfx('boom', 0.5); if (hot) b.zones.add({ x, y, r: 58, dur: 2, tick: 0.5, dmg: dm * 0.4, col, el: 'fire' }); } }); b.after(0.65, () => b.fx.one('meteor', x + 110, y - 400, { add: false, vx: -366, vy: 1333, life: 0.3, s0: 1.3, s1: 1.3 })); yield 0.17; } yield 0.7; break;
+      case 'beam': { const a = aim(), s = Math.random() < 0.5 ? 1 : -1, off = 0.75 * s, src = { get x() { return e.x; }, get y() { return Y(); } }; e.atk = 3; for (let k = 0; k < ph; k++) b.zones.add({ shape: 'line', follow: src, x: e.x, y: Y(), ang: a - off + k * Math.PI, len: 900, w: 46, warn: 0.95, dur: 2, tick: 0.3, dmg: dm * 0.8, spin: s * (hot ? 0.95 : 0.8), col }); yield 0.95; sfx('laser', 1, 0.8); b.shake(5, 1.6); yield 1; sfx('laser', 0.8, 0.8); yield 1.1; e.atk = 0; break; }
+      case 'wall': for (let i = 0; i < 1 + ph; i++) { e.atk = 0.5; const a = aim(), nx = -Math.sin(a), ny = Math.cos(a), gap = Math.floor(Math.random() * 7) - 3; for (let k = -7; k <= 7; k++) if (Math.abs(k - gap) > 1) b.shots.foe(e.x + nx * k * 46, Y() + ny * k * 46, a, 205, dm * 0.75, col, 1.15); sfx('cannon', 0.6, 0.8); yield 1; } break;
+      case 'shock': for (let i = 0; i < 1 + ph; i++) { e.atk = 0.5; yield 0.4; b.zones.add({ shape: 'ring', x: e.x, y: e.y, r: 40, w: 34, dur: 1.7, grow: 330, dmg: dm, col }); sfx('slam', 0.9); b.shake(10, 0.2); yield 0.55; } yield 0.4; break;
+      case 'rings': for (let i = 0; i < 2 + ph; i++) { e.atk = 0.4; const N = 20 + ph * 3, g = Math.random() * 6.283; for (let k = 0; k < N; k++) { const a = (k * 6.283) / N; if (Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) > 0.42) S(a, 155); } sfx('p_inferno', 0.4, 1.4); yield 0.85; } break;
+      case 'summon': e.atk = 0.8; sfx('roar', 0.6, 1.4); for (let i = 0; i < 5; i++) { const a = (i * 6.283) / 5, x = e.x + Math.cos(a) * 150, y = e.y + Math.sin(a) * 120; b.fx.one('rune', x, y, { low: true, tint: col, s0: 0.1, s1: 0.5, life: 0.5, vr: 4 }); b.enemies.spawn(i % 2 ? 'wraith' : 'imp', x, y); yield 0.08; } yield 0.7; break;
+      case 'blink': for (let i = 0; i < 1 + ph; i++) { b.fx.one('smoke', e.x, Y(), { add: false, tint: col, s0: 2, s1: 4, life: 0.4 }); sfx('teleport', 0.9, 0.7); const a = Math.random() * 6.283, R = 190; let x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R; if (b.ring) { const m = Math.hypot(x - b.ring.x, y - b.ring.y); if (m > b.ring.r - 90) { x = p.x - Math.cos(a) * R; y = p.y - Math.sin(a) * R; } } e.x = x; e.y = y; e.atk = 0.5; b.zones.add({ x, y, r: 150, warn: 0.6, dmg: dm, fire: () => { b.fx.ring(x, y, 180, col); sfx('boom', 0.7); } }); yield 0.65; for (let k = 0; k < 8 * ph; k++) S((k * 6.283) / (8 * ph), 210); yield 0.35; } break;
+      case 'pull': { e.atk = 2; sfx('p_gravity', 0.9); const N = 40; for (let i = 0; i < N; i++) { const dx = e.x - p.x, dy = e.y - p.y, m = Math.hypot(dx, dy) || 1; if (p.dashT <= 0) { p.kx += (dx / m) * 21; p.ky += (dy / m) * 21; } const q = Math.random() * 6.28; b.fx.one('streak', e.x + Math.cos(q) * 420, e.y + Math.sin(q) * 420, { tint: col, vx: -Math.cos(q) * 700, vy: -Math.sin(q) * 700, life: 0.55, stretch: true }); if (i === 14) b.zones.add({ x: e.x, y: e.y, follow: e, r: 200, warn: 1.3, dmg: dm * 1.2, fire: () => { b.fx.boom(e.x, e.y - 40, 190, col); b.shake(14, 0.3); sfx('boom', 0.9, 0.7); for (let k = 0; k < 14 * (ph - 1); k++) S((k * 6.283) / 14, 220); } }); yield 0.05; } yield 0.5; break; }
+      case 'timefield': { e.atk = 0.8; sfx('p_time', 0.9, 0.8); const x = p.x, y = p.y; b.fx.one('clock', x, y, { low: true, tint: col, s0: 0.3, s1: 1.8, life: 0.8, vr: 3 }); b.zones.add({ x, y, r: 190, warn: 0.7, dur: 5, tick: 0.1, dmg: 0, col }); b.during(5.7, (_dt, t) => { if (t > 0.7 && Math.hypot(p.x - x, p.y - y) < 190) p.slowT = 0.2; }); yield 0.7; for (let i = 0; i < 5 + ph * 3; i++) { const q = Math.random() * 6.283; b.shots.foe(p.x + Math.cos(q) * 330, p.y + Math.sin(q) * 330, q + Math.PI, 40, dm * 0.75, col, 1.1, { accel: 1.6, life: 3.2 }); yield 0.18; } yield 0.4; break; }
+      case 'bolts': for (let i = 0; i < 5 + ph * 3; i++) { e.atk = 0.25; const x = p.x + (i % 2 ? p.vx * 0.55 : (Math.random() - 0.5) * 200), y = p.y + (i % 2 ? p.vy * 0.55 : (Math.random() - 0.5) * 200); b.zones.add({ x, y, r: 62, warn: 0.62, dmg: dm, fire: () => { b.fx.bolt(x + 30, y - 560, x, y, col, 13, 0.24); b.fx.ring(x, y, 80, col); sfx('p_thunder', 0.4, 1.2); } }); yield hot ? 0.2 : 0.28; } yield 0.6; break;
+      case 'mines': for (let i = 0; i < 5 + ph * 2; i++) { const q = Math.random() * 6.283, R = 80 + Math.random() * 260, x = p.x + Math.cos(q) * R, y = p.y + Math.sin(q) * R; b.fx.one('shard', x, y - 20, { add: false, tint: col, s0: 2, s1: 2, life: 1.5, vr: 3 }); b.zones.add({ x, y, r: 60, warn: 1.5, dmg: dm, fire: () => { b.fx.boom(x, y, 60, col); sfx('boom', 0.4, 1.4); for (let k = 0; k < 5; k++) b.shots.foe(x, y, (k * 6.283) / 5 + q, 210, dm * 0.6, col); } }); yield 0.12; } e.atk = 0.5; yield 1.1; break;
+      case 'cross': for (let i = 0; i < 1 + ph; i++) { e.atk = 1; const o = i * 0.39 + aim(); for (let k = 0; k < 4; k++) b.zones.add({ shape: 'line', x: e.x, y: Y(), ang: o + (k * Math.PI) / 2, len: 900, w: 54, warn: 0.85, dur: 0.3, tick: 1, dmg: dm, col, fire: k ? null : () => { sfx('laser', 0.9); b.shake(8, 0.2); } }); yield 1.05; } yield 0.3; break;
+      case 'orbit': { e.atk = 1; const N = 6 + ph * 2, L = Array.from({ length: N }, (_, k) => b.shots.foe(e.x, Y(), 0, 1, dm * 0.8, col, 1.5, { life: 4.4 })); sfx('p_nova', 0.7, 0.8); for (let i = 0; i < 70; i++) { const R = 60 + Math.sin((i / 70) * Math.PI) * (270 + ph * 40); L.forEach((s, k) => { if (s?.on && s.foe) { const a = i * 0.075 + (k * 6.283) / N; s.x = e.x + Math.cos(a) * R; s.y = Y() + Math.sin(a) * R; s.life = 1; } }); yield 0.045; } L.forEach((s, k) => { if (s?.on && s.foe) { const a = (k * 6.283) / N; s.vx = Math.cos(a) * 280; s.vy = Math.sin(a) * 280; s.life = 3; } }); break; }
+      case 'tentacles': for (let i = 0; i < 1 + ph; i++) { e.atk = 0.8; const n = 3 + ph, a0 = Math.random() * 6.28; for (let k = 0; k < n; k++) { const a = a0 + (k * 6.283) / n; for (let j = 0; j < 4; j++) { const x = p.x + Math.cos(a) * (j * 85), y = p.y + Math.sin(a) * (j * 85); if (j || !k) b.zones.add({ x, y, r: 46, warn: 0.75 + j * 0.1, dmg: dm, fire: () => { b.fx.one('spike', x, y - 45, { add: false, tint: col, s0: 2.4, s1: 1.8, life: 0.4 }); if (!k) sfx('slam', 0.4, 1.3); } }); } } yield 1.15; } break;
+      case 'missiles': for (let i = 0; i < 6 + ph * 4; i++) { e.atk = 0.3; const s = i % 2 ? 1 : -1; b.shots.foe(e.x + s * 62, e.y - 190, -Math.PI / 2 + s * 0.6, 230, dm * 0.8, 0xffffff, 1.1, { frame: 'rocket', homing: 1.7, boom: 62, life: 2.8, trail: 2, r: 13 }); sfx('rockets', 0.5); yield 0.14; } yield 0.9; break;
+    }
+  }
+  defeated(e: Enemy) {
+    const b = this.b, R = e.boss!, D = R.def, col = toInt(D.color), p = b.player; if (b.cine) return; e.hp = 0; this.kills++; R.script = null; R.inv = 99;
+    b.cine = true; b.iris = { x: e.x, y: e.y - 90 }; b.zones.clear(); b.shots.clear(); b.enemies.list.forEach((o) => { if (o.on && !o.boss) { b.pickups.gem(o.x, o.y, o.def.xp); b.enemies.free(o); } });
+    b.hitstop = 0.28; b.ui.flash('#fff', 0.4); b.audio.fx('bossdown'); b.audio.intensity(0); buzz([100, 60, 200]); p.iframe = 6; e.vx = e.vy = 0;
+    b.run.score += Math.round(1500 * (1 + b.run.bossesDown * 0.5) * (b.run.mode === 'timeattack' ? 2 : 1)); b.run.bossesDown++; const d = b.save.data; d.stats.bosses++; d.bosses[R.id] = (d.bosses[R.id] ?? 0) + 1; b.state.bump('bosses');
+    const x0 = e.x; let k = 0; b.during(1.35, (_dt, t) => { e.flash = Math.sin(t * 40) > 0 ? 0.05 : 0; e.x = x0 + Math.sin(t * 60) * 7; e.alpha = 1 - Math.max(0, t - 0.95) * 2.4; if (t > k * 0.13) { k++; b.fx.boom(e.x + (Math.random() - 0.5) * 170, e.y - 30 - Math.random() * 190, 66 + Math.random() * 50, k % 2 ? col : 0xffd36a); b.audio.fx('boom', 0.6, 1.2); b.shake(9, 0.15); } }, () => {
+      const x = x0, y = e.y; b.enemies.free(e); this.cur = null; b.fx.boom(x, y - 90, 230, col); b.fx.ring(x, y, 520, col, 0.7); b.fx.burst('shard', x, y - 90, 26, 620, { add: false, tint: col, s0: 1.9, g: 800, life: 0.9 }); b.shake(24, 0.5); b.audio.fx('bigdie', 1, 0.7);
+      for (let i = 0; i < 14; i++) b.pickups.spawn(i < 10 ? 'coin' : 'gem3', x + (Math.random() - 0.5) * 200, y + (Math.random() - 0.5) * 140);
+      this.absorb(x, y - 90, R.id);
+    }, true);
+  }
+  /** The conquest: the boss's essence spirals into the reactor and becomes a usable power at once. */
+  private absorb(x: number, y: number, id: BossId) {
+    const b = this.b, p = b.player, D = BOSSES[id], P = POWERS[D.power], col = toInt(D.color), orb = b.add.image(x, y, 'fx', 'powerorb').setTint(col).setDepth(300000).setBlendMode('ADD'); b.iris = null; b.audio.fx('absorb'); p.castT = 2.4;
+    b.during(1.25, (dt, t) => { const q = t / 1.25, a = t * 7, R = 150 * (1 - q), k = q * q * q; orb.setPosition(x + (p.x - x) * k + Math.cos(a) * R, y + (p.y - 60 - y) * k + Math.sin(a) * R * 0.6).setScale((1.7 - q * 0.8) / 1.5); orb.rotation += dt * 6; b.fx.one('star', orb.x, orb.y, { tint: col, s0: 1, life: 0.5 }); const g = Math.random() * 6.28; b.fx.one('streak', p.x + Math.cos(g) * 300, p.y - 60 + Math.sin(g) * 300, { tint: col, vx: -Math.cos(g) * 620, vy: -Math.sin(g) * 620, life: 0.45, stretch: true }); }, () => {
+      orb.destroy(); b.ui.flash(D.color, 0.4); b.fx.boom(p.x, p.y - 50, 130, col); b.fx.ring(p.x, p.y, 420, col, 0.6); b.fx.one('rune', p.x, p.y, { low: true, tint: col, s0: 0.2, s1: 2.6, life: 0.9, vr: 4 }); b.shake(14, 0.4);
+      const run = b.run.powers.find((q) => q.id === P.id), d = b.save.data, had = d.powers[P.id] ?? 0; if (run) run.lv++; else b.run.powers.push({ id: P.id, lv: Math.max(1, had) }); if (!had) { d.powers[P.id] = 1; if (d.loadPowers.length < b.state.powerSlots()) d.loadPowers.push(P.id); } else if (had < 10) d.powers[P.id] = had + 1;
+      b.run.active = P.id; b.abilities.cd.set(P.id, 0); b.save.save(); b.pickups.vacuum();
+      b.ui.absorbed(P, D, !had, () => { b.cine = false; b.ring = null; p.iframe = 1.5; p.heal(p.maxHp * 0.35); b.director.bossDown(id); });
+    }, true);
+  }
+}

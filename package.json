@@ -1,0 +1,25 @@
+{
+  "name": "doomforge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DOOMFORGE: Rise of the Iron Sorcerer — arcade action roguelite, mobile-first PWA",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host --port 4173",
+    "typecheck": "tsc --noEmit",
+    "audio": "node tools/make-audio.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "qa": "node tests/qa.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "@fontsource/germania-one": "^6.0.0",
+    "@fontsource/saira-semi-condensed": "^6.0.1",
+    "phaser": "^3.90.0"
+  }
+}

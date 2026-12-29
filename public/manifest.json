@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "DOOMFORGE: Rise of the Iron Sorcerer",
+  "short_name": "Doomforge",
+  "description": "Arcade action roguelite: sopravvivi alle orde, abbatti dieci boss e assorbi i loro poteri.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0b2f3a",
+  "theme_color": "#0b2f3a",
+  "categories": ["games", "action"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/shot-phone.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Battaglia" },
+    { "src": "icons/shot-wide.png", "sizes": "1600x900", "type": "image/png", "form_factor": "wide", "label": "Menu" }
+  ]
+}

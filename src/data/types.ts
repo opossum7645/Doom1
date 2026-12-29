@@ -1,0 +1,9 @@
+export type FamilyId = 'imp' | 'brute' | 'goblin' | 'wraith' | 'sniper' | 'beast' | 'knight' | 'leech' | 'assassin' | 'commander';
+export type BossId = 'behemoth' | 'ember' | 'thunderclaw' | 'colossus' | 'chronos' | 'dragon' | 'abyssal' | 'titan' | 'prime' | 'overlord';
+export type WorldId = 'citadel' | 'laboratory' | 'neon' | 'crimson' | 'wasteland' | 'cathedral' | 'chaos' | 'quantum' | 'destroyer' | 'throne';
+export type WeaponId = 'blaster' | 'repeater' | 'gauntlets' | 'cannon' | 'shotgun' | 'rockets' | 'blade' | 'reactor';
+export type PowerId = 'thunder' | 'titanfist' | 'barrier' | 'inferno' | 'warp' | 'plasma' | 'soul' | 'gravity' | 'time' | 'nova' | 'dragon' | 'core';
+export type Element = 'arcane' | 'thunder' | 'fire' | 'plasma' | 'shadow' | 'gravity' | 'time' | 'soul' | 'force' | 'shield';
+export type ModeId = 'survival' | 'campaign' | 'bossrush' | 'endless' | 'timeattack';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
+export type SkinId = 'emerald' | 'golden' | 'shadow' | 'plasma' | 'crimson' | 'cosmic' | 'cyber' | 'royal' | 'infernal' | 'apocalypse';

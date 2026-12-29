@@ -1,0 +1,6 @@
+// Cost of one simulation step (CPU only, no GPU) with a full horde: node tests/perf.mjs
+import { open } from './lib.mjs';
+const { browser, page } = await open({ w: 390, h: 844 }), cdp = await page.context().newCDPSession(page);
+for (const cpu of [1, 4]) { await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu }); for (const q of ['low', 'medium', 'high']) console.log(`CPU /${cpu}`, q, JSON.stringify(await page.evaluate((q) => { DF.save.data.settings.quality = q; DF.scenes.setQuality(q); DF.scenes.stop(); DF.ui.launch(DF.state.newRun('endless', 'neon')); return new Promise((r) => setTimeout(() => {
+  const b = DF.scenes.battle; b.progress.gain = () => {}; b.run.wave = 14; b.run.weapons = ['blaster', 'gauntlets', 'repeater', 'rockets'].map((id) => ({ id, lv: 5, evo: true })); b.weapons.sync(); BOT.run(12, { god: true }); const T = []; let alive = 0; for (let i = 0; i < 400; i++) { b.player.hp = b.player.maxHp; for (let k = b.enemies.alive; k < b.enemies.cap - 6; k++) { const [x, y] = b.director.spawnPoint(); b.enemies.spawn('imp', x, y); } const t = performance.now(); b.step(1 / 60); T.push(performance.now() - t); alive += b.enemies.alive; } T.sort((a, z) => a - z); r({ nemici: Math.round(alive / 400), media: +(T.reduce((a, z) => a + z) / 400).toFixed(2) + ' ms', p95: +T[380].toFixed(2) + ' ms' }); }, 150)); }, q))); }
+await browser.close();
